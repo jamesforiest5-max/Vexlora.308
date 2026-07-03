@@ -167,6 +167,19 @@ local PrecumTab = MainSection:Tab({
     Icon = "users"
 })
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 local LolTab = MainSection:Tab({
     Title = "Money",
     Icon = "wallet"
@@ -3726,6 +3739,270 @@ PrecumTab:Toggle({
 	end
 })
 
+
+-- Car Fling toggle uses the existing Spectate selected player dropdown
+getgenv().VexCF_Tab = PrecumTab
+getgenv().VexCF_WindUI = WindUI
+
+loadstring([=[
+getgenv().CF = getgenv().CF or {}
+getgenv().CF.Tab = getgenv().VexCF_Tab
+getgenv().CF.WindUI = getgenv().VexCF_WindUI
+getgenv().CF.Players = game:GetService("Players")
+getgenv().CF.Workspace = game:GetService("Workspace")
+getgenv().CF.LocalPlayer = getgenv().CF.Players.LocalPlayer
+getgenv().CF.Running = false
+getgenv().CF.Busy = false
+getgenv().CF.Stop = false
+
+getgenv().CF.Notify = function(title, content, duration)
+    if getgenv().P and getgenv().P.Notify then
+        getgenv().P.Notify(title, content, duration or 3)
+        return
+    end
+    pcall(function()
+        getgenv().CF.WindUI:Notify({
+            Title = title,
+            Content = content,
+            Duration = duration or 3,
+            Icon = "car"
+        })
+    end)
+end
+
+getgenv().CF.Cleanup = function()
+    getgenv().CF.Running = false
+    getgenv().CF.Stop = true
+    getgenv().CF.Busy = false
+
+    pcall(function()
+        if getgenv().CF.Car then
+            for _, p in ipairs(getgenv().CF.Car:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    p.AssemblyLinearVelocity = Vector3.zero
+                    p.AssemblyAngularVelocity = Vector3.zero
+                end
+            end
+        end
+    end)
+
+    pcall(function()
+        if getgenv().CF.TargetHRP then
+            if getgenv().CF.OldSize then getgenv().CF.TargetHRP.Size = getgenv().CF.OldSize end
+            if getgenv().CF.OldTransparency ~= nil then getgenv().CF.TargetHRP.Transparency = getgenv().CF.OldTransparency end
+            if getgenv().CF.OldCollide ~= nil then getgenv().CF.TargetHRP.CanCollide = getgenv().CF.OldCollide end
+        end
+    end)
+
+    getgenv().SwimMethod = false
+end
+
+getgenv().CF.GetCar = function()
+    getgenv().CF.Char = getgenv().CF.LocalPlayer.Character
+    getgenv().CF.HRP = getgenv().CF.Char and getgenv().CF.Char:FindFirstChild("HumanoidRootPart")
+    if not getgenv().CF.HRP then return nil end
+
+    getgenv().CF.BestCar = nil
+    getgenv().CF.BestDist = math.huge
+
+    for _, folderName in ipairs({"CivCars", "PoliceCars", "NPCCars", "Cars", "Vehicles"}) do
+        getgenv().CF.Folder = getgenv().CF.Workspace:FindFirstChild(folderName)
+        if getgenv().CF.Folder then
+            for _, car in ipairs(getgenv().CF.Folder:GetChildren()) do
+                if car:IsA("Model") then
+                    getgenv().CF.Seat = car:FindFirstChild("DriveSeat") or car:FindFirstChildWhichIsA("VehicleSeat", true)
+                    if getgenv().CF.Seat and not getgenv().CF.Seat.Occupant then
+                        getgenv().CF.Part = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart", true)
+                        if getgenv().CF.Part then
+                            getgenv().CF.Dist = (getgenv().CF.Part.Position - getgenv().CF.HRP.Position).Magnitude
+                            if getgenv().CF.Dist < getgenv().CF.BestDist then
+                                getgenv().CF.BestDist = getgenv().CF.Dist
+                                getgenv().CF.BestCar = car
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return getgenv().CF.BestCar
+end
+
+getgenv().CF.Teleport = function(cf)
+    getgenv().CF.Char = getgenv().CF.LocalPlayer.Character
+    getgenv().CF.HRP = getgenv().CF.Char and getgenv().CF.Char:FindFirstChild("HumanoidRootPart")
+    getgenv().CF.Hum = getgenv().CF.Char and getgenv().CF.Char:FindFirstChildOfClass("Humanoid")
+    if not getgenv().CF.HRP or not getgenv().CF.Hum then return end
+
+    getgenv().SwimMethod = true
+    pcall(function() getgenv().CF.Hum:ChangeState(0) end)
+
+    getgenv().CF.Timeout = tick() + 1.5
+    repeat task.wait() until not getgenv().CF.LocalPlayer:GetAttribute("LastACPos") or tick() > getgenv().CF.Timeout or getgenv().CF.Stop
+    if getgenv().CF.Stop then return end
+
+    getgenv().CF.HRP.CFrame = cf
+    task.wait()
+    pcall(function() getgenv().CF.Hum:ChangeState(2) end)
+    getgenv().SwimMethod = false
+end
+
+getgenv().CF.Run = function(target)
+    if getgenv().CF.Busy then return end
+    getgenv().CF.Busy = true
+    getgenv().CF.Stop = false
+
+    getgenv().CF.TargetHRP = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+    if not getgenv().CF.TargetHRP then
+        getgenv().CF.Notify("Kick From Lobby", "Target not ready.", 3)
+        getgenv().CF.Cleanup()
+        return
+    end
+
+    getgenv().CF.Char = getgenv().CF.LocalPlayer.Character
+    getgenv().CF.HRP = getgenv().CF.Char and getgenv().CF.Char:FindFirstChild("HumanoidRootPart")
+    getgenv().CF.Hum = getgenv().CF.Char and getgenv().CF.Char:FindFirstChildOfClass("Humanoid")
+    if not getgenv().CF.HRP or not getgenv().CF.Hum then getgenv().CF.Cleanup(); return end
+
+    getgenv().CF.ReturnCF = getgenv().CF.HRP.CFrame
+    getgenv().CF.OldSize = getgenv().CF.TargetHRP.Size
+    getgenv().CF.OldTransparency = getgenv().CF.TargetHRP.Transparency
+    getgenv().CF.OldCollide = getgenv().CF.TargetHRP.CanCollide
+
+    pcall(function()
+        getgenv().CF.TargetHRP.Size = Vector3.new(25, 25, 25)
+        getgenv().CF.TargetHRP.Transparency = 1
+        getgenv().CF.TargetHRP.CanCollide = false
+    end)
+
+    getgenv().CF.Car = getgenv().CF.GetCar()
+    if not getgenv().CF.Car then
+        getgenv().CF.Notify("Kick From Lobby", "No car found.", 3)
+        getgenv().CF.Cleanup()
+        return
+    end
+
+    getgenv().CF.Seat = getgenv().CF.Car:FindFirstChild("DriveSeat") or getgenv().CF.Car:FindFirstChildWhichIsA("VehicleSeat", true)
+    if not getgenv().CF.Seat then
+        getgenv().CF.Notify("Kick From Lobby", "Car seat not found.", 3)
+        getgenv().CF.Cleanup()
+        return
+    end
+
+    if not getgenv().CF.Car.PrimaryPart then
+        getgenv().CF.Car.PrimaryPart = getgenv().CF.Car:FindFirstChildWhichIsA("BasePart", true) or getgenv().CF.Seat
+    end
+
+    getgenv().CF.Teleport(getgenv().CF.Seat.CFrame)
+    if getgenv().CF.Stop then getgenv().CF.Cleanup(); return end
+
+    task.wait(0.1)
+    pcall(function()
+        getgenv().CF.Seat:Sit(getgenv().CF.Hum)
+        getgenv().CF.Car:SetAttribute("Usable", true)
+    end)
+
+    getgenv().CF.WaitUntil = tick() + 1
+    repeat task.wait(0.05) until getgenv().CF.Hum.SeatPart == getgenv().CF.Seat or tick() > getgenv().CF.WaitUntil or getgenv().CF.Stop
+
+    if getgenv().CF.Stop then getgenv().CF.Cleanup(); return end
+    if getgenv().CF.Hum.SeatPart ~= getgenv().CF.Seat then
+        getgenv().CF.Notify("Fling Kick", "Failed to sit - try again.", 3)
+        getgenv().CF.Cleanup()
+        return
+    end
+
+    getgenv().CF.Notify("Kick From Lobby", "Flinging " .. target.Name .. "...", 2)
+
+    getgenv().CF.SeatPart = getgenv().CF.Hum.SeatPart
+    getgenv().CF.T0 = tick()
+    while getgenv().CF.Running and not getgenv().CF.Stop and tick() - getgenv().CF.T0 < 1.5 do
+        pcall(function()
+            getgenv().CF.Hum.Sit = false
+            getgenv().CF.Hum.Jump = true
+            getgenv().CF.Hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            if getgenv().CF.SeatPart then
+                for _, weld in ipairs(getgenv().CF.SeatPart:GetDescendants()) do
+                    if weld:IsA("Weld") or weld:IsA("Motor6D") or weld.Name == "SeatWeld" then
+                        weld:Destroy()
+                    end
+                end
+            end
+        end)
+        if not getgenv().CF.Hum.Sit and not getgenv().CF.Hum.SeatPart then break end
+        task.wait(0.05)
+    end
+
+    if getgenv().CF.Stop then getgenv().CF.Cleanup(); return end
+
+    getgenv().SwimMethod = true
+    task.wait(0.35)
+    getgenv().CF.HRP2 = getgenv().CF.LocalPlayer.Character and getgenv().CF.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if getgenv().CF.HRP2 then
+        getgenv().CF.HRP2.AssemblyLinearVelocity = Vector3.zero
+        getgenv().CF.HRP2.AssemblyAngularVelocity = Vector3.zero
+        getgenv().CF.HRP2.CFrame = getgenv().CF.ReturnCF
+    end
+    getgenv().SwimMethod = false
+
+    getgenv().CF.Start = tick()
+    while getgenv().CF.Running and not getgenv().CF.Stop and tick() - getgenv().CF.Start < 3.5 do
+        if not getgenv().CF.Car or not getgenv().CF.Car.Parent then break end
+        if not getgenv().CF.TargetHRP or not getgenv().CF.TargetHRP.Parent then break end
+        if not getgenv().CF.Car.PrimaryPart then break end
+
+        pcall(function()
+            getgenv().CF.Car:SetPrimaryPartCFrame(CFrame.new(getgenv().CF.TargetHRP.Position))
+            getgenv().CF.Car.PrimaryPart.AssemblyLinearVelocity = Vector3.new(0, 7500, 0)
+            getgenv().CF.Car.PrimaryPart.AssemblyAngularVelocity = Vector3.zero
+        end)
+
+        task.wait(0.06)
+    end
+
+    getgenv().CF.Cleanup()
+    pcall(function()
+        getgenv().CF.Hum.Sit = false
+        getgenv().CF.Hum.Jump = true
+        getgenv().CF.Hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end)
+end
+
+getgenv().CF.Tab:Toggle({
+    Title = "Kick From Lobby",
+    Icon = "car",
+    Value = false,
+    Callback = function(state)
+        if not state then
+            getgenv().CF.Cleanup()
+            return
+        end
+
+        getgenv().CF.TargetName = getgenv().P and getgenv().P.SelectedPlayer
+
+        if not getgenv().CF.TargetName or getgenv().CF.TargetName == "" then
+            getgenv().CF.Notify("Kick From Lobby", "Select a player from the Spectate dropdown first.", 3)
+            getgenv().CF.Running = false
+            return
+        end
+
+        getgenv().CF.Target = getgenv().CF.Players:FindFirstChild(getgenv().CF.TargetName)
+        if not getgenv().CF.Target or not getgenv().CF.Target.Character then
+            getgenv().CF.Notify("Kick From Lobby", "Target not available.", 3)
+            getgenv().CF.Running = false
+            return
+        end
+
+        getgenv().CF.Running = true
+        getgenv().CF.Stop = false
+        task.spawn(function()
+            getgenv().CF.Run(getgenv().CF.Target)
+        end)
+    end
+})
+]=])()
+
 PrecumTab:Button({
 	Title = "Refresh Players",
 	Locked = false,
@@ -4406,19 +4683,156 @@ CartTab:Section({
 	Title = "🛒  Quick Shop"
 })
 
-CartTab:Toggle({
-	Title = "Open ExoticShop",
-	Value = false,
-	Callback = function(value)
-		getgenv().SetGuiEnabled("ThaShop", value)
+local RS = game:GetService("ReplicatedStorage")
+local _qbLoaded = false
+
+task.delay(1, function()
+	_qbLoaded = true
+end)
+
+CartTab:Dropdown({
+	Title = "Exotic Shop Items",
+	Desc = "Select to instantly buy",
+	Values = {
+        "Lemonade",
+		"Dice",
+		"Screw",
+		"Bandage",
+		"FakeCard",
+		"Shiesty",
+		"RawSteak",
+		"Ice-Fruit Bag",
+		"Ice-Fruit Cupz",
+		"Sledge Hammer",
+		".Extended",
+		".9mm",
+		"7.62",
+		"5.56",
+		".10mm",
+		".Bullets",
+		".Drum"
+	},
+	Value = "Dice",
+	Multi = false,
+	Callback = function(v)
+		if not _qbLoaded then return end
+
+		task.spawn(function()
+			pcall(function()
+				RS:WaitForChild("ExoticShopRemote"):InvokeServer(v)
+			end)
+
+			WindUI:Notify({
+				Title = "Bought",
+				Content = v,
+				Duration = 2,
+				Icon = "check"
+			})
+		end)
 	end
 })
 
-CartTab:Toggle({
-	Title = "Open GunShop",
-	Value = false,
-	Callback = function(value)
-		getgenv().SetGuiEnabled("5TH SHOP", value)
+local RS = game:GetService("ReplicatedStorage")
+local _qbLoaded = false
+task.delay(1, function()
+	_qbLoaded = true
+end)
+
+CartTab:Dropdown({
+	Title = "GunShop Items",
+	Desc = "Select to instantly buy",
+	Values = {
+        "Lemonade",
+		"Draco",
+		"Clear Mag Drac",
+		"AR Pistol",
+		"223 Tan",
+		"HP Browning Ext",
+		"Glock 22 Ext",
+		"Springfield XD",
+		"Extended Mag",
+		"Drum Mag",
+		"9mm Mag",
+		"7.62 Mag",
+		"5.56 Mag",
+		"10mm Mag",
+		"FN Mag"
+	},
+	Value = "Draco",
+	Multi = false,
+	Callback = function(v)
+		if not _qbLoaded then return end
+
+		task.spawn(function()
+			pcall(function()
+				if v == "Lemonade" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("Lemonade")
+
+				elseif v == "Draco" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("Draco")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("7.62")
+
+				elseif v == "Clear Mag Drac" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("ClearMagDrac")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("7.62")
+
+				elseif v == "AR Pistol" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("ARPistol")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("5.56")
+
+				elseif v == "223 Tan" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("223Tan")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("5.56")
+
+				elseif v == "HP Browning Ext" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("HPBrowning Ext")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".Extended")
+
+				elseif v == "Glock 22 Ext" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("Glock22")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".Extended")
+
+				elseif v == "Springfield XD" then
+					RS:WaitForChild("ShopRemote5"):InvokeServer("SpringField XD")
+					task.wait()
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".Extended")
+
+				elseif v == "Extended Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".Extended")
+
+				elseif v == "Drum Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".Drum")
+
+				elseif v == "9mm Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".9mm")
+
+				elseif v == "7.62 Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("7.62")
+
+				elseif v == "5.56 Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer("5.56")
+
+				elseif v == "10mm Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".10mm")
+
+				elseif v == "FN Mag" then
+					RS:WaitForChild("ExoticShopRemote"):InvokeServer(".FNMag")
+				end
+
+				WindUI:Notify({
+					Title = "Bought",
+					Content = v,
+					Duration = 2,
+					Icon = "check"
+				})
+			end)
+		end)
 	end
 })
 
@@ -5107,5 +5521,11 @@ UpdateLogsTab:Paragraph({
 UpdateLogsTab:Paragraph({
     Title = "Update Logs 6/30/2026",
     Desc = "v0.17\n•Removed mannual dupe\n• Added auto safedupe\n• Working on more settings \n• Fixed bullet image",
+    Icon = "bell"
+})
+
+UpdateLogsTab:Paragraph({
+    Title = "Update Logs 7/3/2026",
+    Desc = "v0.18\n• Added Player Fling/Kick\n• Updated Buy Section\n• Working on Auto buy Bag \n• Carfly will be added next update",
     Icon = "bell"
 })
