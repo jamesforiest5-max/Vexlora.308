@@ -162,22 +162,11 @@ local PlayerTab = MainSection:Tab({
     Icon = "user"
 })
 
+
 local PrecumTab = MainSection:Tab({
     Title = "Players",
     Icon = "users"
 })
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 local LolTab = MainSection:Tab({
@@ -452,11 +441,11 @@ local function SafeDupeOnce(itemData, returnCFrame)
 end
 
 local function OpenSafe()
-    SilentBypassTeleport(CFrame.new(-1443, 256, 2137))
+    SilentBypassTeleport(CFrame.new(-1599.4, 260.6, -4220.6)) --door--
     task.wait(0.7)
     FirePromptsInArea(15)
 
-    SilentBypassTeleport(CFrame.new(-1473, 256, 2134))
+    SilentBypassTeleport(CFrame.new(-1608.7, 260.6, -4230.0)) --safe--
     task.wait(0.7)
     FirePromptsInArea(15, "Safe")
 end
@@ -1743,18 +1732,14 @@ local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
 local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 
---// SETTINGS
 getgenv().CertifiedImpactEnabled = false
-getgenv().CertifiedFlameEnabled = false
 
 local ImageID = "rbxassetid://71371252608531"
 
---// Bullet Graffiti
 local function SpawnImageAt(position, normal)
 	local character = LocalPlayer.Character
 
@@ -1766,17 +1751,12 @@ local function SpawnImageAt(position, normal)
 	holder.CanTouch = false
 	holder.Transparency = 1
 	holder.Size = Vector3.new(8, 8, 0.05)
-
-	holder.CFrame = CFrame.lookAt(
-		position + normal * 0.08,
-		position + normal
-	)
-
+	holder.CFrame = CFrame.lookAt(position + normal * 0.08, position + normal)
 	holder.Parent = Workspace
 
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = Enum.NormalId.Front
-	surface.AlwaysOnTop = false -- stops it showing through your body
+	surface.AlwaysOnTop = false
 	surface.LightInfluence = 0
 	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	surface.PixelsPerStud = 60
@@ -1824,176 +1804,6 @@ UIS.InputBegan:Connect(function(input, gp)
 	end
 end)
 
--- Bullet Flamethrower Trail
-local GunFireEnabled = false
-local HookedTools = {}
-local LastShotTime = 0
-local CurrentMuzzle = nil
-
-local MAX_BARREL_DISTANCE = 18
-local SHOT_WINDOW = 0.4
-
-local function GetMuzzlePart(tool)
-	for _, v in ipairs(tool:GetDescendants()) do
-		local n = v.Name:lower()
-
-		if v:IsA("Attachment") and (n:find("muzzle") or n:find("barrel") or n:find("fire")) then
-			return v
-		end
-
-		if v:IsA("BasePart") and (n:find("muzzle") or n:find("barrel") or n:find("handle")) then
-			return v
-		end
-	end
-
-	return tool:FindFirstChild("Handle")
-end
-
-local function GetMuzzlePosition()
-	if not CurrentMuzzle then return nil end
-
-	if CurrentMuzzle:IsA("Attachment") then
-		return CurrentMuzzle.WorldPosition
-	elseif CurrentMuzzle:IsA("BasePart") then
-		return CurrentMuzzle.Position
-	end
-end
-
-local function AddFlamethrowerTrail(bullet)
-	if not GunFireEnabled then return end
-	if not bullet or not bullet:IsA("BasePart") then return end
-	if bullet:FindFirstChild("ScorpioFlameTrail") then return end
-
-	local a0 = Instance.new("Attachment", bullet)
-	a0.Name = "FlameA0"
-	a0.Position = Vector3.new(0, 1, 0)
-
-	local a1 = Instance.new("Attachment", bullet)
-	a1.Name = "FlameA1"
-	a1.Position = Vector3.new(0, -1, 0)
-
-	local trail = Instance.new("Trail")
-	trail.Name = "ScorpioFlameTrail"
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Texture = "rbxassetid://248625108"
-	trail.FaceCamera = true
-	trail.LightEmission = 1
-	trail.LightInfluence = 0
-	trail.Lifetime = 1.5
-	trail.MinLength = 0.01
-	trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 5),
-		NumberSequenceKeypoint.new(0.5, 4),
-		NumberSequenceKeypoint.new(1, 0)
-	})
-	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 200)),
-		ColorSequenceKeypoint.new(0.3, Color3.fromRGB(255, 180, 0)),
-		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(255, 80, 0)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 0, 0))
-	})
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.8, 0.15),
-		NumberSequenceKeypoint.new(1, 1)
-	})
-	trail.Parent = bullet
-
-	local flame = Instance.new("ParticleEmitter")
-	flame.Name = "ScorpioBeamFlame"
-	flame.Texture = "rbxassetid://248625108"
-	flame.Rate = 300
-	flame.Lifetime = NumberRange.new(1, 2)
-	flame.Speed = NumberRange.new(0, 2)
-	flame.LightEmission = 1
-	flame.SpreadAngle = Vector2.new(180, 180)
-	flame.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 3),
-		NumberSequenceKeypoint.new(0.5, 2),
-		NumberSequenceKeypoint.new(1, 0)
-	})
-	flame.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 150)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 120, 0)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
-	})
-	flame.Parent = bullet
-
-	Debris:AddItem(a0, 5)
-	Debris:AddItem(a1, 5)
-	Debris:AddItem(trail, 5)
-	Debris:AddItem(flame, 5)
-end
-
-local function HookTool(tool)
-	if HookedTools[tool] then return end
-	HookedTools[tool] = true
-
-	tool.Equipped:Connect(function()
-		CurrentMuzzle = GetMuzzlePart(tool)
-	end)
-
-	tool.Unequipped:Connect(function()
-		if CurrentMuzzle and CurrentMuzzle:IsDescendantOf(tool) then
-			CurrentMuzzle = nil
-		end
-	end)
-
-	tool.Activated:Connect(function()
-		if not GunFireEnabled then return end
-		CurrentMuzzle = GetMuzzlePart(tool)
-		LastShotTime = os.clock()
-	end)
-end
-
-local function HookCharacter(char)
-	for _, v in ipairs(char:GetChildren()) do
-		if v:IsA("Tool") then
-			HookTool(v)
-		end
-	end
-
-	char.ChildAdded:Connect(function(v)
-		if v:IsA("Tool") then
-			HookTool(v)
-		end
-	end)
-end
-
-if LocalPlayer.Character then
-	HookCharacter(LocalPlayer.Character)
-end
-
-LocalPlayer.CharacterAdded:Connect(HookCharacter)
-
-Workspace.DescendantAdded:Connect(function(obj)
-	if not GunFireEnabled then return end
-	if not obj:IsA("BasePart") then return end
-	if os.clock() - LastShotTime > SHOT_WINDOW then return end
-
-	local name = obj.Name:lower()
-
-	if not (
-		name:find("bullet")
-		or name:find("projectile")
-		or name:find("tracer")
-		or name:find("ray")
-	) then
-		return
-	end
-
-	task.wait()
-
-	local muzzlePos = GetMuzzlePosition()
-	if not muzzlePos then return end
-
-	if (obj.Position - muzzlePos).Magnitude <= MAX_BARREL_DISTANCE then
-		AddFlamethrowerTrail(obj)
-	end
-end)
-
---// WINDUI TARGET TAB
 TargetTab:Toggle({
 	Title = "Bullet Graffiti",
 	Value = false,
@@ -2002,13 +1812,56 @@ TargetTab:Toggle({
 	end
 })
 
+-- Fire Balls Toggle + Required Function
+-- Paste this after UtilitiesTab exists.
+-- This includes everything needed for the Fire Balls toggle from your script.
+
+local function setBulletVisuals(t)
+    if typeof(t) ~= "table" or not rawget(t, "BulletSpeed") then
+        return
+    end
+
+    rawset(t, "BulletSpeed", 150)
+    rawset(t, "DropGravity", 0.3)
+
+    -- Enable bullet particles
+    rawset(t, "BulletParticleEnaled", true)
+    rawset(t, "BulletParticleColor", Color3.new(1, 0, 0))
+    rawset(t, "BulletParticleSize", NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 9e9),
+        NumberSequenceKeypoint.new(1, 1)
+    }))
+
+    -- Fire texture
+    rawset(t, "BulletParticleTexture", "rbxassetid://248625108")
+end
+
+local fireBallsEnabled = false
+
 TargetTab:Toggle({
-	Title = "Bullet Flame",
-	Value = false,
-	Callback = function(Value)
-		GunFireEnabled = Value
-	end
+    Title = "Bullet Flame",
+    Default = false,
+    Callback = function(state)
+        fireBallsEnabled = state
+        if state then
+            for _, v in getgc(true) do
+                if typeof(v) == "table" then
+                    pcall(function()
+                        setBulletVisuals(v)
+
+                        for _, k in {7, 8} do
+                            setBulletVisuals(rawget(v, k))
+                        end
+                    end)
+                end
+            end
+            Notify("Bullet Mods", "Fire Balls enabled!", 2)
+        else
+            Notify("Bullet Mods", "Fire Balls disabled!", 2)
+        end
+    end
 })
+
 
 TargetTab:Divider()
 
@@ -3368,132 +3221,277 @@ PlayerTab:Toggle({
     end
 })
 
+getgenv().VexloraRespawnPlayerTab = PlayerTab
+getgenv().VexloraRespawnWindUI = WindUI
+
+loadstring([=[
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualUser = game:GetService("VirtualUser")
 
-local LocalPlayer = Players.LocalPlayer
+local player = Players.LocalPlayer
+local PlayerTab = getgenv().VexloraRespawnPlayerTab
+local WindUI = getgenv().VexloraRespawnWindUI
 
-getgenv().CertifiedInstantRespawn = false
-getgenv().CertifiedRespawnWhereDied = false
+local lastDeathPosition = nil
 
-getgenv().InstantRespawnThread = nil
-getgenv().DeathConnection = nil
-getgenv().RespawnConnection = nil
-getgenv().LastDeathCFrame = nil
+_G.fastRespawn = false
+_G.respawnWhereDied = false
+_G.keepItemsOnDeath = false
 
-local function FireRespawn()
-    local respawnRemote = ReplicatedStorage:FindFirstChild("RespawnRE")
-    if respawnRemote then
-        respawnRemote:FireServer()
-    end
-end
 
-local function StartInstantRespawn()
-    if getgenv().InstantRespawnThread then return end
+-- FAST RESPAWN
+task.spawn(function()
+    while true do
+        task.wait(0.1)
 
-    getgenv().InstantRespawnThread = task.spawn(function()
-        while getgenv().CertifiedInstantRespawn do
-            local character = LocalPlayer.Character
+        if _G.fastRespawn then
+            local character = player.Character
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
             if humanoid and humanoid.Health <= 0 then
-                FireRespawn()
+                pcall(function()
+                    ReplicatedStorage:WaitForChild("RespawnRE"):FireServer()
+                end)
+
+                task.wait(0.1)
+            end
+        end
+    end
+end)
+
+PlayerTab:Toggle({
+    Title = "Fast Respawn",
+    Default = false,
+    Value = false,
+    Callback = function(Value)
+        _G.fastRespawn = Value
+    end
+})
+
+-- RESPAWN WHERE DIED
+local function setupRespawnWhereDied()
+    local function onCharacterAdded(character)
+        local humanoid = character:WaitForChild("Humanoid", 10)
+        local root = character:WaitForChild("HumanoidRootPart", 10)
+
+        if root and lastDeathPosition and _G.respawnWhereDied then
+            task.wait(0.25)
+            root.CFrame = CFrame.new(lastDeathPosition + Vector3.new(0, 3, 0))
+        end
+
+        if humanoid then
+            humanoid.Died:Connect(function()
+                local rootPart = character:FindFirstChild("HumanoidRootPart")
+                if rootPart then
+                    lastDeathPosition = rootPart.Position
+                end
+            end)
+        end
+    end
+
+    if player.Character then
+        task.spawn(function()
+            onCharacterAdded(player.Character)
+        end)
+    end
+
+    player.CharacterAdded:Connect(onCharacterAdded)
+end
+
+setupRespawnWhereDied()
+
+PlayerTab:Toggle({
+    Title = "Respawn Where You Died",
+    Default = false,
+    Value = false,
+    Callback = function(Value)
+        _G.respawnWhereDied = Value
+    end
+})
+
+-- KEEP ITEMS ON DEATH
+local ExemptItems = {
+    "Phone",
+    "Fist",
+    "Fists",
+    "Shiesty",
+    "Bandage",
+    "Lemonade",
+    "Car keys",
+    "Car Keys",
+    "Cuban",
+    "GunPermit"
+}
+
+local function IsExempt(toolName)
+    for _, name in ipairs(ExemptItems) do
+        if name == toolName then
+            return true
+        end
+    end
+    return false
+end
+
+local function MarketHasItem(toolName)
+    local market = ReplicatedStorage:FindFirstChild("MarketItems")
+    if not market then return false end
+
+    for _, item in ipairs(market:GetChildren()) do
+        if item.Name == toolName and item:FindFirstChild("owner") and item.owner.Value == player.Name then
+            return true
+        end
+    end
+
+    return false
+end
+
+local function ForcePutToMarket(toolName)
+    local endTime = os.clock() + 12
+
+    while os.clock() < endTime do
+        if MarketHasItem(toolName) then
+            return true
+        end
+
+        pcall(function()
+            ReplicatedStorage:WaitForChild("ListWeaponRemote"):FireServer(toolName, 999999)
+        end)
+
+        task.wait(0.15)
+    end
+
+    return false
+end
+
+local function ForceRetrieveFromMarket(toolName)
+    local market = ReplicatedStorage:WaitForChild("MarketItems", 10)
+    if not market then return false end
+
+    local endTime = os.clock() + 12
+
+    while os.clock() < endTime do
+        for _, item in ipairs(market:GetChildren()) do
+            if item.Name == toolName
+                and item:FindFirstChild("owner")
+                and item.owner.Value == player.Name
+                and item:GetAttribute("SpecialId")
+            then
+                local special = item:GetAttribute("SpecialId")
+
+                pcall(function()
+                    ReplicatedStorage:WaitForChild("BuyItemRemote"):FireServer(toolName, "Remove", special)
+                end)
+
+                task.wait(0.2)
+
+                pcall(function()
+                    ReplicatedStorage:WaitForChild("BackpackRemote"):InvokeServer("Grab", toolName)
+                end)
+
+                task.wait(0.2)
+                return true
+            end
+        end
+
+        task.wait(0.2)
+    end
+
+    return false
+end
+
+local function SaveOnDeath(char)
+    local hum = char:WaitForChild("Humanoid", 10)
+    if not hum then return end
+
+    hum.Died:Connect(function()
+        if not _G.keepItemsOnDeath then return end
+
+        task.wait(0.25)
+
+        local backpack = player:FindFirstChild("Backpack")
+        if not backpack then return end
+
+        for _, tool in ipairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") and not IsExempt(tool.Name) then
+                task.spawn(function()
+                    ForcePutToMarket(tool.Name)
+                end)
+            end
+        end
+    end)
+end
+
+local function RetrieveAfterSpawn()
+    task.delay(2.2, function()
+        if not _G.keepItemsOnDeath then return end
+
+        local market = ReplicatedStorage:FindFirstChild("MarketItems")
+        if not market then return end
+
+        for _, item in ipairs(market:GetChildren()) do
+            if item:FindFirstChild("owner") and item.owner.Value == player.Name then
+                task.spawn(function()
+                    ForceRetrieveFromMarket(item.Name)
+                end)
+            end
+        end
+    end)
+end
+
+local function SetupKeepItems(char)
+    SaveOnDeath(char)
+    RetrieveAfterSpawn()
+end
+
+player.CharacterAdded:Connect(SetupKeepItems)
+
+if player.Character then
+    SetupKeepItems(player.Character)
+end
+
+PlayerTab:Toggle({
+    Title = "Keep Items On Death",
+    Default = false,
+    Value = false,
+    Callback = function(Value)
+        _G.keepItemsOnDeath = Value
+    end
+})
+
+-- ANTI-AFK
+PlayerTab:Toggle({
+    Title = "Anti-AFK",
+    Default = false,
+    Value = false,
+    Callback = function(Value)
+        if Value then
+            if getgenv().AntiAFKConnection then
+                getgenv().AntiAFKConnection:Disconnect()
+                getgenv().AntiAFKConnection = nil
             end
 
-            task.wait(0.25)
-        end
+            getgenv().AntiAFKConnection = player.Idled:Connect(function()
+                pcall(function()
+                    VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                    task.wait(0.1)
+                    VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                end)
+            end)
 
-        getgenv().InstantRespawnThread = nil
-    end)
-end
-
-local function SetupRespawnWhereDied(character)
-    if getgenv().DeathConnection then
-        getgenv().DeathConnection:Disconnect()
-        getgenv().DeathConnection = nil
-    end
-
-    character = character or LocalPlayer.Character
-    if not character then return end
-
-    local humanoid = character:WaitForChild("Humanoid", 5)
-    local root = character:WaitForChild("HumanoidRootPart", 5)
-
-    if not humanoid or not root then return end
-
-    getgenv().DeathConnection = humanoid.Died:Connect(function()
-        if getgenv().CertifiedRespawnWhereDied and root then
-            getgenv().LastDeathCFrame = root.CFrame
-        end
-    end)
-end
-
-local function StartRespawnWhereDied()
-    SetupRespawnWhereDied(LocalPlayer.Character)
-
-    if getgenv().RespawnConnection then
-        getgenv().RespawnConnection:Disconnect()
-        getgenv().RespawnConnection = nil
-    end
-
-    getgenv().RespawnConnection = LocalPlayer.CharacterAdded:Connect(function(character)
-        task.wait(0.5)
-
-        local root = character:WaitForChild("HumanoidRootPart", 5)
-
-        if getgenv().CertifiedRespawnWhereDied and root and getgenv().LastDeathCFrame then
-            root.CFrame = getgenv().LastDeathCFrame
-        end
-
-        if getgenv().CertifiedRespawnWhereDied then
-            SetupRespawnWhereDied(character)
-        end
-    end)
-end
-
-local function StopRespawnWhereDied()
-    if getgenv().DeathConnection then
-        getgenv().DeathConnection:Disconnect()
-        getgenv().DeathConnection = nil
-    end
-
-    if getgenv().RespawnConnection then
-        getgenv().RespawnConnection:Disconnect()
-        getgenv().RespawnConnection = nil
-    end
-
-    getgenv().LastDeathCFrame = nil
-end
-
-PlayerTab:Toggle({
-    Title = "Quick Respawn",
-    Locked = false,
-    Value = false,
-
-    Callback = function(state)
-        getgenv().CertifiedInstantRespawn = state
-
-        if state then
-            StartInstantRespawn()
-        end
-    end
-})
-
-PlayerTab:Toggle({
-    Title = "Respawn Where Died",
-    Locked = false,
-    Value = false,
-
-    Callback = function(state)
-        getgenv().CertifiedRespawnWhereDied = state
-
-        if state then
-            StartRespawnWhereDied()
         else
-            StopRespawnWhereDied()
+            if getgenv().AntiAFKConnection then
+                getgenv().AntiAFKConnection:Disconnect()
+                getgenv().AntiAFKConnection = nil
+            end
+
         end
     end
 })
+]=])()
+
+
+
 
 PrecumTab:Section({
     Title = "👥  Players"
@@ -5080,12 +5078,54 @@ getgenv().Players = Players
 getgenv().LocalPlayer = Players.LocalPlayer
 getgenv().player = getgenv().LocalPlayer
 
-
-getgenv().SelectedAnimation = "Irish Emote"
+getgenv().SelectedAnimation = "Dougie"
 getgenv().CurrentAnimationTrack = nil
 getgenv().AnimationPlaying = false
 
 getgenv().AnimationList = {
+	["Air Cycle"] = "rbxassetid://94324173536622",
+	["Assumptions"] = "rbxassetid://91294374426630",
+	["Basketball Headspin"] = "rbxassetid://92854797386719",
+	["Beat Da Koto Nai"] = "rbxassetid://93497729736287",
+	["Biblically Accurate"] = "rbxassetid://109873544976020",
+	["Billy Bounce"] = "rbxassetid://137501135905857",
+	["Bird"] = "rbxassetid://85513310484654",
+	["Caramelldansen"] = "rbxassetid://88315693621494",
+	["Chinese Dance"] = "rbxassetid://131758838511368",
+	["Classic Walk"] = "rbxassetid://107806791584829",
+	["Cute Stomach Lay"] = "rbxassetid://80754582835479",
+	["Da Hood Dance"] = "rbxassetid://108171959207138",
+	["Fake Death"] = "rbxassetid://88130117312312",
+	["Fight Stance"] = "rbxassetid://116763940575803",
+	["Float"] = "rbxassetid://89523370947906",
+	["Lay Float"] = "rbxassetid://77840765435893",
+	["Floppin Fish"] = "rbxassetid://79075971527754",
+	["Flying"] = "rbxassetid://138433137191760",
+	["Flying Legs"] = "rbxassetid://130932988394284",
+	["Fropper"] = "rbxassetid://116039975531632",
+	["Fumo Flush"] = "rbxassetid://107217181254431",
+	["Shoulder Taps"] = "rbxassetid://85422671683973",
+	["Helicopter"] = "rbxassetid://95301257497525",
+	["Helicopter 2"] = "rbxassetid://91257498644328",
+	["Jackhammer"] = "rbxassetid://91423662648449",
+	["Jojo Pose"] = "rbxassetid://120629563851640",
+	["Laced"] = "rbxassetid://135611169366768",
+	["Buddha"] = "rbxassetid://86872878957632",
+	["Monstermash"] = "rbxassetid://137883764619555",
+	["Oh Who Is You"] = "rbxassetid://81389876138766",
+	["Parrot"] = "rbxassetid://101810746304426",
+	["Push Up"] = "rbxassetid://115703320436202",
+	["Rizz Backup"] = "rbxassetid://131205329995035",
+	["Shot"] = "rbxassetid://102691551292124",
+	["Slickback"] = "rbxassetid://74288964113793",
+	["Soda Pop"] = "rbxassetid://105459130960429",
+	["Take The L"] = "rbxassetid://78653596566468",
+	["The Worm"] = "rbxassetid://90333292347820",
+	["Spider Man Hang"] = "rbxassetid://128616254665784",
+	["Weird Boy"] = "rbxassetid://87025086742503",
+	["Xavier"] = "rbxassetid://90802740360125",
+	["Dougie"] = "rbxassetid://126035888065434",
+
 	["Irish Emote"] = "rbxassetid://3333432454",
 	["Floss Emote"] = "rbxassetid://5917459365",
 	["Zombie Emote"] = "rbxassetid://4210116953",
@@ -5099,6 +5139,49 @@ getgenv().AnimationList = {
 }
 
 getgenv().AnimationNames = {
+	"Air Cycle",
+	"Assumptions",
+	"Basketball Headspin",
+	"Beat Da Koto Nai",
+	"Biblically Accurate",
+	"Billy Bounce",
+	"Bird",
+	"Caramelldansen",
+	"Chinese Dance",
+	"Classic Walk",
+	"Cute Stomach Lay",
+	"Da Hood Dance",
+	"Fake Death",
+	"Fight Stance",
+	"Float",
+	"Lay Float",
+	"Floppin Fish",
+	"Flying",
+	"Flying Legs",
+	"Fropper",
+	"Fumo Flush",
+	"Shoulder Taps",
+	"Helicopter",
+	"Helicopter 2",
+	"Jackhammer",
+	"Jojo Pose",
+	"Laced",
+	"Buddha",
+	"Monstermash",
+	"Oh Who Is You",
+	"Parrot",
+	"Push Up",
+	"Rizz Backup",
+	"Shot",
+	"Slickback",
+	"Soda Pop",
+	"Take The L",
+	"The Worm",
+	"Spider Man Hang",
+	"Weird Boy",
+	"Xavier",
+	"Dougie",
+
 	"Irish Emote",
 	"Floss Emote",
 	"Zombie Emote",
@@ -5404,6 +5487,61 @@ getgenv().LightingLoop = getgenv().RunService.RenderStepped:Connect(function()
 	end
 end)
 
+local Lighting = game:GetService("Lighting")
+
+-- Save the original lighting settings once
+local oldLighting = {
+    Brightness = Lighting.Brightness,
+    FogEnd = Lighting.FogEnd,
+    ClockTime = Lighting.ClockTime,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    FogColor = Lighting.FogColor,
+    ColorShift_Top = Lighting.ColorShift_Top,
+    ColorShift_Bottom = Lighting.ColorShift_Bottom,
+    EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+    EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+    ExposureCompensation = Lighting.ExposureCompensation,
+    ShadowSoftness = Lighting.ShadowSoftness,
+    GlobalShadows = Lighting.GlobalShadows,
+}
+
+LockerTab:Toggle({
+    Title = "Full Brightness",
+    Value = false,
+    Callback = function(state)
+        if state then
+            Lighting.Brightness = 3
+            Lighting.FogEnd = 100000
+            Lighting.ClockTime = 14
+            Lighting.Ambient = Color3.new(1, 1, 1)
+            Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+            Lighting.FogColor = Color3.new(1, 1, 1)
+            Lighting.ColorShift_Top = Color3.new(0, 0, 0)
+            Lighting.ColorShift_Bottom = Color3.new(0, 0, 0)
+            Lighting.EnvironmentDiffuseScale = 1
+            Lighting.EnvironmentSpecularScale = 1
+            Lighting.ExposureCompensation = 0
+            Lighting.ShadowSoftness = 0
+            Lighting.GlobalShadows = false
+        else
+            Lighting.Brightness = oldLighting.Brightness
+            Lighting.FogEnd = oldLighting.FogEnd
+            Lighting.ClockTime = oldLighting.ClockTime
+            Lighting.Ambient = oldLighting.Ambient
+            Lighting.OutdoorAmbient = oldLighting.OutdoorAmbient
+            Lighting.FogColor = oldLighting.FogColor
+            Lighting.ColorShift_Top = oldLighting.ColorShift_Top
+            Lighting.ColorShift_Bottom = oldLighting.ColorShift_Bottom
+            Lighting.EnvironmentDiffuseScale = oldLighting.EnvironmentDiffuseScale
+            Lighting.EnvironmentSpecularScale = oldLighting.EnvironmentSpecularScale
+            Lighting.ExposureCompensation = oldLighting.ExposureCompensation
+            Lighting.ShadowSoftness = oldLighting.ShadowSoftness
+            Lighting.GlobalShadows = oldLighting.GlobalShadows
+        end
+    end
+}) 
+
 ------------------------------------------------
 -- CLEAN DIVIDER LIKE IMAGE
 ------------------------------------------------
@@ -5527,5 +5665,11 @@ UpdateLogsTab:Paragraph({
 UpdateLogsTab:Paragraph({
     Title = "Update Logs 7/3/2026",
     Desc = "v0.18\n• Added Player Fling/Kick\n• Updated Buy Section\n• Working on Auto buy Bag \n• Carfly will be added next update",
+    Icon = "bell"
+})
+
+UpdateLogsTab:Paragraph({
+    Title = "Update Logs 7/7/2026",
+    Desc = "v0.19\n• Fixed Fast Respawn/Respawn where you died\n• Added Keep Items On Death & Anti Afk \n• Add 30 New Dances & Full Brightness \n• Made Bullet Flame Server Sided ",
     Icon = "bell"
 })
